@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 互動會員卡</title>
+    <style>
+        /* 基礎版面設定 */
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #121212;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        /* 3D 場景容器 */
+        .scene {
+            width: 380px;
+            height: 240px;
+            perspective: 1000px; /* 設定 3D 透視深度 */
+            cursor: pointer;
+        }
+
+        /* 卡片本體 */
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d; /* 保留 3D 子元素效果 */
+        }
+
+        /* 當滑鼠停留在場景上時，卡片沿 Y 軸翻轉 180 度 */
+        .scene:hover .card {
+            transform: rotateY(180deg);
+        }
+
+        /* 卡片的正反面共用設定 */
+        .card__face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden; /* 隱藏背面 */
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        /* 卡片正面設計 */
+        .card__face--front {
+            background: linear-gradient(135deg, #2c3e50 0%, #000000 100%);
+            padding: 25px;
+            justify-content: space-between;
+        }
+
+        .card-logo {
+            color: #d4af37;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* 晶片圖示 */
+        .chip {
+            width: 50px;
+            height: 35px;
+            background: linear-gradient(135deg, #e0c38c 0%, #a67c00 100%);
+            border-radius: 5px;
+            position: relative;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+        
+        .chip::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 0; right: 0;
+            height: 1px;
+            background: rgba(0,0,0,0.3);
+        }
+        
+        .chip::after {
+            content: '';
+            position: absolute;
+            left: 50%; top: 0; bottom: 0;
+            width: 1px;
+            background: rgba(0,0,0,0.3);
+        }
+
+        .card-title {
+            color: #ffffff;
+            font-size: 16px;
+            letter-spacing: 4px;
+            opacity: 0.8;
+            margin-top: auto;
+        }
+
+        .card-name {
+            color: #ffffff;
+            font-size: 20px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-top: 10px;
+        }
+
+        /* 卡片背面設計 */
+        .card__face--back {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            transform: rotateY(180deg); /* 預先翻轉 180 度作為背面 */
+            padding: 0;
+        }
+
+        /* 磁條 */
+        .magnetic-strip {
+            width: 100%;
+            height: 45px;
+            background-color: #000;
+            margin-top: 25px;
+        }
+
+        /* 背面內容區 */
+        .back-content {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: calc(100% - 70px);
+        }
+
+        .signature-strip {
+            width: 90%;
+            height: 35px;
+            background-color: #fff;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            background-image: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0,0,0,0.05) 5px, rgba(0,0,0,0.05) 10px);
+        }
+
+        /* 會員編號與 SVG 容器 */
+        .member-number-wrapper {
+            position: relative;
+            width: 220px;
+            height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .member-number {
+            color: #ffffff;
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: 8px;
+            margin: 0;
+            z-index: 2;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            padding-left: 8px; /* 平衡 letter-spacing 造成的偏移 */
+        }
+
+        .svg-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* SVG 畫線動畫設定 */
+        .animated-rect {
+            fill: none;
+            stroke: #ff3333;
+            stroke-width: 3;
+            stroke-dasharray: 600; /* 大於矩形的周長 (220+50)*2 = 540 */
+            stroke-dashoffset: 600;
+            stroke-linecap: round;
+            /* 動畫設定：當不 hover 時，快速退回 */
+            transition: stroke-dashoffset 0.5s ease-out; 
+        }
+
+        /* 當卡片翻轉（hover）時，延遲一點時間再開始畫線框，配合翻轉節奏 */
+        .scene:hover .animated-rect {
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 0.8s ease-in-out 0.4s; 
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="scene">
+        <div class="card">
+            <!-- 卡片正面 -->
+            <div class="card__face card__face--front">
+                <div class="card-logo">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                    </svg>
+                    PREMIUM
+                </div>
+                <div class="chip"></div>
+                <div class="card-title">MEMBER CARD</div>
+                <div class="card-name">ALEXANDER CHEN</div>
+            </div>
+
+            <!-- 卡片背面 -->
+            <div class="card__face card__face--back">
+                <div class="magnetic-strip"></div>
+                <div class="back-content">
+                    <div class="signature-strip"></div>
+                    <!-- 包含號碼與動畫框的容器 -->
+                    <div class="member-number-wrapper">
+                        <p class="member-number">892401</p>
+                        <svg class="svg-container" viewBox="0 0 220 50">
+                            <!-- SVG 長方形框，rx 設定圓角 -->
+                            <rect class="animated-rect" x="2" y="2" width="216" height="46" rx="8" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>
